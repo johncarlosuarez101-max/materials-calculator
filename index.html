@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Materials Calculator</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        padding: 20px;
+        background: #f5f5f5;
+    }
+    h2 {
+        margin-top: 30px;
+        border-bottom: 2px solid #000;
+        width: fit-content;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 20px;
+        background: white;
+    }
+    th, td {
+        border: 1px solid #999;
+        padding: 6px;
+        text-align: center;
+    }
+    th {
+        background: #ddd;
+        font-weight: bold;
+    }
+    .editable {
+        background: #d9d9d9;
+    }
+    input[type="number"], select {
+        width: 140px;
+        padding: 4px;
+        text-align: center;
+    }
+    .totals {
+        font-size: 18px;
+        font-weight: bold;
+        margin-bottom: 25px;
+    }
+    #summaryBox {
+        font-size: 20px;
+        margin-top: 20px;
+        padding: 15px;
+        background: #fff;
+        border: 3px solid #000;
+        width: fit-content;
+    }
+</style>
+</head>
+<body>
+
+<h1>Materials Calculator</h1>
+
+<div id="tables"></div>
+
+<!-- SUMMARY SECTION -->
+<div id="summaryBox">
+    <div>
+        <strong>DS Needed:</strong>
+        <span id="totalDS">0</span>
+    </div>
+
+    <div style="margin-top:10px;">
+        <strong>Owned DS:</strong>
+        <input id="ownedDS" type="number" value="0" oninput="updateGrandTotal()" style="width:130px;">
+    </div>
+
+    <div style="margin-top:10px;">
+        <strong>Grand Total DS Needed:</strong>
+        <span id="grandTotalDS">0</span>
+    </div>
+</div>
+
+<script>
+/* Dropdown item list */
+const itemList = [
+    "Steel",
+    "Platinum",
+    "Illuminating Fragment",
+    "Exorcism Bauble",
+    "Quintiessence",
+    "Evil Minded Orb",
+    "Moon Shadow Stone",
+    "Anima Stone"
+];
+
+/* Multipliers */
+const multipliers = {
+    LEGEND: 25000,
+    EPIC: 5000,
+    RARE: 1000
+};
+
+/* Data (Owned removed) */
+const data = {
+    LEGEND: [
+        { item: "Steel", qty: 300, tradable: 0, nontradable: 0 },
+        { item: "Evil Minded Orb", qty: 100, tradable: 0, nontradable: 0 },
+        { item: "Moon Shadow Stone", qty: 100, tradable: 0, nontradable: 0 }
+    ],
+    EPIC: [
+        { item: "Steel", qty: 3000, tradable: 0, nontradable: 0 },
+        { item: "Evil Minded Orb", qty: 1000, tradable: 0, nontradable: 0 },
+        { item: "Moon Shadow Stone", qty: 1000, tradable: 0, nontradable: 0 }
+    ],
+    RARE: [
+        { item: "Steel", qty: 30000, tradable: 0, nontradable: 0 },
+        { item: "Evil Minded Orb", qty: 10000, tradable: 0, nontradable: 0 },
+        { item: "Moon Shadow Stone", qty: 10000, tradable: 0, nontradable: 0 }
+    ]
+};
+
+function renderTables() {
+    const container = document.getElementById("tables");
+    container.innerHTML = "";
+
+    for (const [section, items] of Object.entries(data)) {
+        let html = `
+        <h2>${section}</h2>
+        <table>
+            <tr>
+                <th>Item</th>
+                <th>Quantity Needed</th>
+                <th>Tradable</th>
+                <th>Non-tradable</th>
+                <th>Needed</th>
+                <th>DS Needed</th>
+            </tr>`;
+
+        items.forEach((row, i) => {
+            html += `
+            <tr>
+                <td class="editable">
+                    <select onchange="update('${section}', ${i}, 'item', this.value)">
+                        ${itemList.map(x => `<option ${x === row.item ? "selected" : ""}>${x}</option>`).join("")}
+                    </select>
+                </td>
+
+                <td>${row.qty}</td>
+
+                <td class="editable">
+                    <input type="number" min="0" value="${row.tradable}" 
+                        onchange="update('${section}', ${i}, 'tradable', this.value)">
+                </td>
+
+                <td class="editable">
+                    <input type="number" min="0" value="${row.nontradable}" 
+                        onchange="update('${section}', ${i}, 'nontradable', this.value)">
+                </td>
+
+                <td id="${section}_${i}_needed">0</td>
+                <td id="${section}_${i}_ds">0</td>
+            </tr>`;
+        });
+
+        html += `
+        </table>
+        <div class="totals">Total DS (${section}): 
+            <span id="${section}_total">0</span>
+        </div>
+        `;
+
+        container.innerHTML += html;
+    }
+
+    calculateAll();
+}
+
+function update(section, index, field, value) {
+    data[section][index][field] = Number(value);
+    calculateAll();
+}
+
+function calculateAll() {
+    let grandTotal = 0;
+
+    for (const [section, items] of Object.entries(data)) {
+        let sectionTotal = 0;
+
+        items.forEach((row, i) => {
+            const needed = Math.max(row.qty - row.tradable - row.nontradable, 0);
+            const ds = needed * multipliers[section];
+
+            document.getElementById(`${section}_${i}_needed`).textContent = needed;
+            document.getElementById(`${section}_${i}_ds`).textContent = ds.toLocaleString();
+
+            sectionTotal += ds;
+        });
+
+        document.getElementById(`${section}_total`).textContent = sectionTotal.toLocaleString();
+        grandTotal += sectionTotal;
+    }
+
+    document.getElementById("totalDS").textContent = grandTotal.toLocaleString();
+
+    updateGrandTotal();
+}
+
+/* Compute Grand Total DS Needed */
+function updateGrandTotal() {
+    const totalNeeded = Number(document.getElementById("totalDS").textContent.replace(/,/g, ""));
+    const owned = Number(document.getElementById("ownedDS").value);
+    const result = Math.max(totalNeeded - owned, 0);
+
+    document.getElementById("grandTotalDS").textContent = result.toLocaleString();
+}
+
+renderTables();
+</script>
+
+</body>
+</html>
